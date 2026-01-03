@@ -2,4 +2,7 @@ module notification-service
 
 go 1.25.5
 
-require github.com/rabbitmq/amqp091-go v1.10.0 // indirect
+require (
+	github.com/joho/godotenv v1.5.1 // indirect
+	github.com/rabbitmq/amqp091-go v1.10.0 // indirect
+)

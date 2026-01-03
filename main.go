@@ -3,21 +3,21 @@ package main
 import (
 	"log"
 	"net/smtp"
+	"os"
 
+	"github.com/joho/godotenv"
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-const RabbitMQURL = "amqps://izeppwem:jtcguN6YOUv2T-wFAyl32Trsjic7HvfQ@armadillo.rmq.cloudamqp.com/izeppwem"
-
-const (
-	SMTPHost     = "sandbox.smtp.mailtrap.io"
-	SMTPPort     = "2525"
-	SMTPUser     = "93a933a91cdd66"
-	SMTPPassword = "73ae3724c9ca2a"
-)
-
 func main() {
-	connectRabbitMQ, err := amqp.Dial(RabbitMQURL)
+	err := godotenv.Load()
+	if err != nil {
+		log.Fatal("Error loading .env file")
+	}
+
+	amqpServerURL := os.Getenv("AMQP_URL")
+
+	connectRabbitMQ, err := amqp.Dial(amqpServerURL)
 	failOnError(err, "Gagal connect ke RabbitMQ")
 	defer connectRabbitMQ.Close()
 
@@ -46,15 +46,14 @@ func main() {
 	)
 	failOnError(err, "Gagal register consumer")
 
-	log.Println("🚀 Notification Service Berjalan...")
-	log.Println("📬 Menunggu pesan untuk kirim email...")
+	log.Println("Notification Service Berjalan...")
+	log.Println("Menunggu pesan untuk kirim email...")
 
 	forever := make(chan bool)
 
 	go func() {
 		for d := range msgs {
-			log.Printf("📩 DITERIMA: %s", d.Body)
-
+			log.Printf("DITERIMA: %s", d.Body)
 			sendEmail(string(d.Body))
 		}
 	}()
@@ -63,25 +62,29 @@ func main() {
 }
 
 func sendEmail(messageBody string) {
-	auth := smtp.PlainAuth("", SMTPUser, SMTPPassword, SMTPHost)
+	smtpHost := os.Getenv("SMTP_HOST")
+	smtpPort := os.Getenv("SMTP_PORT")
+	smtpUser := os.Getenv("SMTP_USER")
+	smtpPass := os.Getenv("SMTP_PASS")
+
+	auth := smtp.PlainAuth("", smtpUser, smtpPass, smtpHost)
 
 	to := []string{"pelamar@example.com"}
-
 	msg := []byte("To: pelamar@example.com\r\n" +
 		"Subject: Status Lamaran Kerja\r\n" +
 		"\r\n" +
 		"Halo!\r\n\r\n" +
-		"Kami menerima update baru: \r\n" +
+		"Notifikasi Sistem: \r\n" +
 		messageBody + "\r\n\r\n" +
 		"Salam,\r\nTim HRD")
 
-	addr := SMTPHost + ":" + SMTPPort
+	addr := smtpHost + ":" + smtpPort
 	err := smtp.SendMail(addr, auth, "noreply@jobportal.com", to, msg)
 
 	if err != nil {
-		log.Printf("❌ GAGAL KIRIM EMAIL: %s", err)
+		log.Printf("GAGAL KIRIM EMAIL: %s", err)
 	} else {
-		log.Printf("✅ EMAIL TERKIRIM KE MAILTRAP!")
+		log.Printf("EMAIL TERKIRIM KE MAILTRAP!")
 	}
 }
 
